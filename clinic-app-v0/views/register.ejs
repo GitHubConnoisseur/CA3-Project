@@ -1,0 +1,16 @@
+<%- include('partials/header') %>
+<section class="narrow">
+  <h1>Patient registration</h1>
+  <%- include('partials/errors') %>
+  <form method="post" action="/register">
+    <label>Username <input name="username" value="<%= f.username || '' %>" maxlength="30" required autocomplete="username"></label>
+    <label>First name <input name="first_name" value="<%= f.first_name || '' %>" maxlength="60" required></label>
+    <label>Last name <input name="last_name" value="<%= f.last_name || '' %>" maxlength="60" required></label>
+    <label>Date of birth <input type="date" name="dob" value="<%= f.dob || '' %>" required></label>
+    <label>Password <input type="password" name="password" maxlength="128" required autocomplete="new-password"></label>
+    <label>Confirm password <input type="password" name="confirm" maxlength="128" required autocomplete="new-password"></label>
+    <button class="primary">Create account</button>
+  </form>
+  <p><a href="/login">Back to log in</a></p>
+</section>
+<%- include('partials/footer') %>

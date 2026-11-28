@@ -1,0 +1,24 @@
+<%- include('../partials/header') %>
+<h1>Appointments</h1>
+<div class="actions"><% if (user.role === 'receptionist' || user.role === 'patient') { %><a class="btn primary" href="/appointments/new">Book appointment</a><% } %></div>
+<% if (!appointments.length) { %><p>No appointments.</p><% } else { %>
+<div class="scroll"><table>
+  <thead><tr><th>When</th><th>Patient</th><th>Doctor</th><th>Reason</th><th>Status</th><th></th></tr></thead>
+  <tbody><% appointments.forEach(function (a) { %>
+    <tr>
+      <td><%= a.starts_at.replace('T', ' ') %></td><td><%= a.patient_name %></td><td><%= a.doctor_name %></td><td><%= a.reason %></td>
+      <td><span class="tag <%= a.status %>"><%= a.status %></span></td>
+      <td class="row">
+        <% if (a.status === 'scheduled') { %>
+          <% if (user.role === 'receptionist') { %><a href="/appointments/<%= a.id %>/edit">Reschedule</a><% } %>
+          <% if (user.role === 'doctor') { %>
+            <form method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="status" value="completed"><button>Mark done</button></form>
+          <% } %>
+          <form method="post" action="/appointments/<%= a.id %>/status" data-confirm="Cancel this appointment?"><input type="hidden" name="status" value="cancelled"><button class="danger">Cancel</button></form>
+        <% } %>
+      </td>
+    </tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+<%- include('../partials/footer') %>

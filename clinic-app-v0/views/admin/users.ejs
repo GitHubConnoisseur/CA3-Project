@@ -1,0 +1,19 @@
+<%- include('../partials/header') %>
+<h1>User accounts</h1>
+<div class="actions"><a class="btn primary" href="/admin/users/new">New staff account</a></div>
+<div class="scroll"><table>
+  <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead>
+  <tbody><% users.forEach(function (u) { %>
+    <tr>
+      <td><%= u.username %></td><td><%= u.full_name %></td><td><%= u.role %></td>
+      <td><span class="tag <%= u.active ? 'completed' : 'cancelled' %>"><%= u.active ? 'active' : 'disabled' %></span></td>
+      <td class="row">
+        <a href="/admin/users/<%= u.id %>/edit">Edit</a>
+        <% if (u.id !== user.id) { %>
+        <form method="post" action="/admin/users/<%= u.id %>/delete" data-confirm="Delete account '<%= u.username %>'?"><button class="danger">Delete</button></form>
+        <% } %>
+      </td>
+    </tr>
+  <% }) %></tbody>
+</table></div>
+<%- include('../partials/footer') %>

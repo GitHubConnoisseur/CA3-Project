@@ -1,0 +1,19 @@
+<%- include('../partials/header') %>
+<h1>Clinical record</h1>
+<p>Patient: <a href="/patients/<%= patient.id %>"><%= patient.first_name %> <%= patient.last_name %></a></p>
+<dl class="facts">
+  <dt>Diagnosis</dt><dd><%= record.diagnosis %></dd>
+  <dt>Author</dt><dd><%= record.doctor_name %></dd>
+  <dt>Created</dt><dd><%= record.created_at %></dd>
+  <dt>Last updated</dt><dd><%= record.updated_at %></dd>
+</dl>
+<h2>Notes</h2>
+<p class="notes"><%= record.notes %></p>
+<% if (canEdit) { %>
+<div class="actions">
+  <a class="btn" href="/records/<%= record.id %>/edit">Edit</a>
+  <form method="post" action="/records/<%= record.id %>/delete" data-confirm="Delete this clinical record?"><button class="danger">Delete</button>
+  </form>
+</div>
+<% } %>
+<%- include('../partials/footer') %>

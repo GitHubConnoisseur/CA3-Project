@@ -1,0 +1,62 @@
+const express = require('express');
+const bcrypt = require('bcryptjs');
+const cfg = require('../config');
+const db = require('../db');
+const { requireLogin } = require('../middleware/auth');
+
+const router = express.Router();
+
+router.get('/login', (req, res) => {
+  if (req.session.user) return res.redirect('/');
+  res.render('login', { title: 'Log in', error: null, username: '', registered: req.query.registered === '1' });
+});
+
+router.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username || '');
+  if (!u || !u.active || !(await bcrypt.compare(password || '', u.password_hash))) {
+    return res.status(401).render('login', { title: 'Log in', error: 'Invalid username or password.', username: username || '', registered: false });
+  }
+  req.session.user = { id: u.id, username: u.username, role: u.role, full_name: u.full_name };
+  res.redirect('/');
+});
+
+router.post('/logout', (req, res) => {
+  req.session.destroy(() => res.redirect('/login'));
+});
+
+router.get('/register', (req, res) => res.render('register', { title: 'Register', errors: [], f: {} }));
+
+router.post('/register', async (req, res) => {
+  const { username, password, confirm, first_name, last_name, dob } = req.body;
+  const errors = [];
+  if (!username || !password || !first_name || !last_name || !dob) errors.push('All fields are required.');
+  if (password !== confirm) errors.push('Passwords do not match.');
+  if (!errors.length && db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) errors.push('Username already exists.');
+  if (errors.length) return res.status(400).render('register', { title: 'Register', errors, f: req.body });
+
+  const hash = await bcrypt.hash(password, cfg.bcryptCost);
+  db.transaction(() => {
+    const uid = db.prepare("INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'patient', ?)")
+      .run(username, hash, `${first_name} ${last_name}`).lastInsertRowid;
+    db.prepare('INSERT INTO patients (user_id, first_name, last_name, dob) VALUES (?, ?, ?, ?)').run(uid, first_name, last_name, dob);
+  })();
+  res.redirect('/login?registered=1');
+});
+
+router.get('/account/password', requireLogin, (req, res) => res.render('account', { title: 'Account', errors: [] }));
+
+router.post('/account/password', requireLogin, async (req, res) => {
+  const { current, password, confirm } = req.body;
+  const errors = [];
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!(await bcrypt.compare(current || '', row.password_hash))) errors.push('Current password is incorrect.');
+  if (!password) errors.push('New password is required.');
+  if (password !== confirm) errors.push('New passwords do not match.');
+  if (errors.length) return res.status(400).render('account', { title: 'Account', errors });
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await bcrypt.hash(password, cfg.bcryptCost), req.user.id);
+  req.session.flash = { type: 'ok', msg: 'Password changed.' };
+  res.redirect('/');
+});
+
+module.exports = router;

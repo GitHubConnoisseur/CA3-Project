@@ -1,0 +1,25 @@
+<%- include('../partials/header') %>
+<section class="narrow">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>">
+    <% if (user.role === 'receptionist' && !appt.id) { %>
+    <label>Patient
+      <select name="patient_id" required>
+        <option value="">Choose…</option>
+        <% patients.forEach(function (p) { %><option value="<%= p.id %>" <%= appt.patient_id === p.id ? 'selected' : '' %>><%= p.last_name %>, <%= p.first_name %></option><% }) %>
+      </select>
+    </label>
+    <% } %>
+    <label>Doctor
+      <select name="doctor_id" required>
+        <option value="">Choose…</option>
+        <% doctors.forEach(function (d) { %><option value="<%= d.id %>" <%= appt.doctor_id === d.id ? 'selected' : '' %>><%= d.full_name %></option><% }) %>
+      </select>
+    </label>
+    <label>Date and time <input type="datetime-local" name="starts_at" value="<%= appt.starts_at || '' %>" required></label>
+    <label>Reason for visit <textarea name="reason" rows="3" maxlength="300" required><%= appt.reason || '' %></textarea></label>
+    <button class="primary">Save</button> <a href="/appointments">Cancel</a>
+  </form>
+</section>
+<%- include('../partials/footer') %>

@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<h1>Patients</h1>
+<form method="get" action="/patients" class="row">
+  <input type="search" name="q" value="<%= q %>" maxlength="50" placeholder="Search by name" aria-label="Search by name">
+  <button>Search</button>
+  <% if (user.role === 'receptionist') { %><a class="btn primary" href="/patients/new">Register patient</a><% } %>
+</form>
+<% if (!patients.length) { %><p>No patients found.</p><% } else { %>
+<div class="scroll"><table>
+  <thead><tr><th>Name</th><th>Date of birth</th><th>Phone</th><th></th></tr></thead>
+  <tbody><% patients.forEach(function (p) { %>
+    <tr><td><%= p.last_name %>, <%= p.first_name %></td><td><%= p.dob %></td><td><%= p.phone || '' %></td><td><a href="/patients/<%= p.id %>">Open</a></td></tr>
+  <% }) %></tbody>
+</table></div>
+<% } %>
+<%- include('../partials/footer') %>

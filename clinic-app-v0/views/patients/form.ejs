@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<section class="narrow">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>">
+    <label>First name <input name="first_name" value="<%= patient.first_name || '' %>" maxlength="60" required></label>
+    <label>Last name <input name="last_name" value="<%= patient.last_name || '' %>" maxlength="60" required></label>
+    <label>Date of birth <input type="date" name="dob" value="<%= patient.dob || '' %>" required></label>
+    <label>Phone <input name="phone" value="<%= patient.phone || '' %>" maxlength="20"></label>
+    <label>Email <input type="email" name="email" value="<%= patient.email || '' %>" maxlength="255"></label>
+    <label>Address <textarea name="address" maxlength="200" rows="2"><%= patient.address || '' %></textarea></label>
+    <button class="primary">Save</button> <a href="/patients">Cancel</a>
+  </form>
+</section>
+<%- include('../partials/footer') %>

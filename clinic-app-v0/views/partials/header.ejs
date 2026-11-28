@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><%= locals.title ? title + ' – ' : '' %>Meridian Clinic</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/">Meridian Clinic</a>
+  <% if (locals.user) { %>
+  <nav aria-label="Main">
+    <a href="/">Dashboard</a>
+    <% if (['admin','receptionist','doctor'].includes(user.role)) { %><a href="/patients">Patients</a><% } %>
+    <% if (['receptionist','doctor','patient'].includes(user.role)) { %><a href="/appointments">Appointments</a><% } %>
+    <% if (user.role === 'admin') { %><a href="/admin/users">Users</a><% } %>
+    <a href="/account/password">Account</a>
+    <form method="post" action="/logout" class="inline">
+      <button class="linklike">Log out <span class="muted-on-dark">(<%= user.username %>, <%= user.role %>)</span></button>
+    </form>
+  </nav>
+  <% } %>
+</header>
+<main>
+<% if (locals.flash) { %><div class="flash <%= locals.flash.type === 'err' ? 'err' : 'ok' %>" role="status"><%= locals.flash.msg %></div><% } %>

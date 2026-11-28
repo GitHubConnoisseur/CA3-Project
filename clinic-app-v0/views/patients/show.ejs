@@ -1,0 +1,39 @@
+<%- include('../partials/header') %>
+<h1><%= patient.first_name %> <%= patient.last_name %></h1>
+<div class="actions">
+  <% if (user.role === 'receptionist') { %><a class="btn" href="/patients/<%= patient.id %>/edit">Edit details</a><% } %>
+  <% if (user.role === 'doctor') { %><a class="btn primary" href="/patients/<%= patient.id %>/records/new">Add clinical record</a><% } %>
+  <% if (user.role === 'admin') { %>
+  <form method="post" action="/patients/<%= patient.id %>/delete" data-confirm="Permanently delete this patient and all related appointments and records?"><button class="danger">Delete patient</button>
+  </form>
+  <% } %>
+</div>
+<dl class="facts">
+  <dt>Date of birth</dt><dd><%= patient.dob %></dd>
+  <dt>Phone</dt><dd><%= patient.phone || '–' %></dd>
+  <dt>Email</dt><dd><%= patient.email || '–' %></dd>
+  <dt>Address</dt><dd><%= patient.address || '–' %></dd>
+</dl>
+
+<% if (user.role !== 'admin') { %>
+<h2>Appointments</h2>
+<% if (!appointments.length) { %><p>None.</p><% } else { %>
+<div class="scroll"><table>
+  <thead><tr><th>When</th><th>Doctor</th><th>Reason</th><th>Status</th></tr></thead>
+  <tbody><% appointments.forEach(function (a) { %>
+    <tr><td><%= a.starts_at.replace('T', ' ') %></td><td><%= a.doctor_name %></td><td><%= a.reason %></td><td><span class="tag <%= a.status %>"><%= a.status %></span></td></tr>
+  <% }) %></tbody>
+</table></div>
+<% } } %>
+
+<% if (access === 'clinical') { %>
+<h2>Clinical records</h2>
+<% if (!records.length) { %><p>No records yet.</p><% } else { %>
+<div class="scroll"><table>
+  <thead><tr><th>Date</th><th>Diagnosis</th><th>Author</th><th></th></tr></thead>
+  <tbody><% records.forEach(function (r) { %>
+    <tr><td><%= r.created_at %></td><td><%= r.diagnosis %></td><td><%= r.doctor_name %></td><td><a href="/records/<%= r.id %>">Read</a></td></tr>
+  <% }) %></tbody>
+</table></div>
+<% } } %>
+<%- include('../partials/footer') %>

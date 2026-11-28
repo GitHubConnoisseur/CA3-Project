@@ -1,0 +1,12 @@
+<%- include('../partials/header') %>
+<section class="narrow wide">
+  <h1><%= title %></h1>
+  <p>Patient: <strong><%= patient.first_name %> <%= patient.last_name %></strong></p>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>">
+    <label>Diagnosis <input name="diagnosis" value="<%= record.diagnosis || '' %>" maxlength="200" required></label>
+    <label>Clinical notes <textarea name="notes" rows="10" maxlength="4000" required><%= record.notes || '' %></textarea></label>
+    <button class="primary">Save record</button> <a href="/patients/<%= patient.id %>">Cancel</a>
+  </form>
+</section>
+<%- include('../partials/footer') %>

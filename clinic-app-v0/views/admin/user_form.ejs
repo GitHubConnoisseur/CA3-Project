@@ -1,0 +1,25 @@
+<%- include('../partials/header') %>
+<section class="narrow">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>">
+    <% if (!target.id) { %>
+    <label>Username <input name="username" value="<%= target.username || '' %>" maxlength="30" required></label>
+    <% } else { %><p>Username: <strong><%= target.username %></strong></p><% } %>
+    <label>Full name <input name="full_name" value="<%= target.full_name || '' %>" maxlength="100" required></label>
+    <% if (target.role !== 'patient' && target.id !== user.id) { %>
+    <label>Role
+      <select name="role" required>
+        <% roles.forEach(function (r) { %><option value="<%= r %>" <%= target.role === r ? 'selected' : '' %>><%= r %></option><% }) %>
+      </select>
+    </label>
+    <% } %>
+    <% if (target.id && target.id !== user.id) { %>
+    <label class="check"><input type="checkbox" name="active" value="1" <%= target.active ? 'checked' : '' %>> Account active</label>
+    <% } %>
+    <label><%= target.id ? 'Reset password' : 'Password' %> <small><%= target.id ? '(leave blank to keep)' : '' %></small>
+      <input type="password" name="password" maxlength="128" autocomplete="new-password" <%= target.id ? '' : 'required' %>></label>
+    <button class="primary">Save</button> <a href="/admin/users">Cancel</a>
+  </form>
+</section>
+<%- include('../partials/footer') %>
