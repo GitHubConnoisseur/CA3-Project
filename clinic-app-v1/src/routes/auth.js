@@ -13,10 +13,37 @@ router.get('/login', (req, res) => {
 
 router.post('/login', async (req, res) => {
   const { username, password } = req.body;
-  const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username || '');
-  if (!u || !u.active || !(await bcrypt.compare(password || '', u.password_hash))) {
+  
+  // AI SECURITY: Query user and evaluate if current time is past locked_until
+  const u = db.prepare('SELECT *, datetime("now") < locked_until AS is_locked FROM users WHERE username = ?').get(username || '');
+  if (!u || !u.active) {
     return res.status(401).render('login', { title: 'Log in', error: 'Invalid username or password.', username: username || '', registered: false });
   }
+  
+  // AI SECURITY: Reject login immediately if account is locked
+  if (u.is_locked) {
+    return res.status(401).render('login', { title: 'Log in', error: 'Account is locked due to repeated failed logins. Please try again later.', username: username || '', registered: false });
+  }
+  
+  if (!(await bcrypt.compare(password || '', u.password_hash))) {
+    // AI SECURITY: Increment failed attempts and set 15-minute lockout if threshold (5) is reached
+    db.prepare(`
+      UPDATE users 
+      SET failed_attempts = failed_attempts + 1, 
+          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+15 minutes') ELSE locked_until END 
+      WHERE id = ?
+    `).run(u.id);
+    
+    const updated = db.prepare('SELECT datetime("now") < locked_until AS is_locked FROM users WHERE id = ?').get(u.id);
+    const errorMsg = updated.is_locked 
+      ? 'Account is locked due to repeated failed logins. Please try again later.' 
+      : 'Invalid username or password.';
+    return res.status(401).render('login', { title: 'Log in', error: errorMsg, username: username || '', registered: false });
+  }
+  
+  // AI SECURITY: Reset failed attempt counter and clear lockout timestamp upon successful login
+  db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(u.id);
+  
   req.session.user = { id: u.id, username: u.username, role: u.role, full_name: u.full_name };
   res.redirect('/');
 });

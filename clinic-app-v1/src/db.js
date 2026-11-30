@@ -23,6 +23,9 @@ CREATE TABLE IF NOT EXISTS users (
   role TEXT NOT NULL CHECK (role IN ('admin','doctor','receptionist','patient')),
   full_name TEXT NOT NULL,
   active INTEGER NOT NULL DEFAULT 1,
+  -- AI SECURITY: Added columns for tracking failed attempts and lockout expiration persistently
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
+  locked_until TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS patients (
