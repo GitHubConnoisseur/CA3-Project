@@ -15,7 +15,7 @@ router.post('/login', async (req, res) => {
   const { username, password } = req.body;
   
   // AI SECURITY: Query user and evaluate if current time is past locked_until
-  const u = db.prepare('SELECT *, datetime("now") < locked_until AS is_locked FROM users WHERE username = ?').get(username || '');
+  const u = db.prepare("SELECT *, datetime('now') < locked_until AS is_locked FROM users WHERE username = ?").get(username || '');
   if (!u || !u.active) {
     return res.status(401).render('login', { title: 'Log in', error: 'Invalid username or password.', username: username || '', registered: false });
   }
@@ -34,7 +34,7 @@ router.post('/login', async (req, res) => {
       WHERE id = ?
     `).run(u.id);
     
-    const updated = db.prepare('SELECT datetime("now") < locked_until AS is_locked FROM users WHERE id = ?').get(u.id);
+    const updated = db.prepare("SELECT datetime('now') < locked_until AS is_locked FROM users WHERE id = ?").get(u.id);
     const errorMsg = updated.is_locked 
       ? 'Account is locked due to repeated failed logins. Please try again later.' 
       : 'Invalid username or password.';
