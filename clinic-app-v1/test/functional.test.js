@@ -111,3 +111,31 @@ test('logout ends the session', async () => {
   await c.post('/logout');
   assert.equal((await c.get('/patients')).status, 302);
 });
+
+// Verify that required events are attributable and include useful, non-sensitive context.
+test('audit log records authentication, bookings, account creation and staff actions', async () => {
+  const admin = await login('admin', DEMO.admin);
+  const page = await admin.get('/admin/logs');
+  assert.equal(page.status, 200);
+  assert.ok(page.text.includes('Audit log'));
+
+  const logs = db.prepare('SELECT * FROM audit_logs').all();
+  const patient = await login('patient1', DEMO.patient);
+  assert.equal((await patient.get('/admin/logs')).status, 403);
+  const hasEvent = (action, username) => logs.some(log => log.action === action && log.actor_username === username);
+  assert.ok(hasEvent('auth.login', 'admin'));
+  assert.ok(hasEvent('auth.logout', 'reception'));
+  assert.ok(hasEvent('appointment.created', 'reception'));
+  assert.ok(hasEvent('appointment.created', 'patient1'));
+  assert.ok(hasEvent('account.created', 'newpatient'));
+  assert.ok(hasEvent('account.created', 'admin'));
+  assert.ok(hasEvent('admin.user_updated', 'admin'));
+  assert.ok(hasEvent('admin.user_deleted', 'admin'));
+  assert.ok(hasEvent('admin.patient_deleted', 'admin'));
+  assert.ok(hasEvent('appointment.status_changed', 'patient1'));
+  assert.ok(hasEvent('doctor.record_created', 'dr.murphy'));
+  assert.ok(hasEvent('doctor.record_updated', 'dr.murphy'));
+  assert.ok(hasEvent('doctor.record_deleted', 'dr.murphy'));
+  assert.ok(logs.every(log => log.actor_name && log.actor_role && log.details));
+  assert.equal((await new Client().get('/admin/logs')).status, 302);
+});

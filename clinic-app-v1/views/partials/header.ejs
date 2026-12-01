@@ -15,7 +15,7 @@
     <a href="/">Dashboard</a>
     <% if (['admin','receptionist','doctor'].includes(user.role)) { %><a href="/patients">Patients</a><% } %>
     <% if (['receptionist','doctor','patient'].includes(user.role)) { %><a href="/appointments">Appointments</a><% } %>
-    <% if (user.role === 'admin') { %><a href="/admin/users">Users</a><% } %>
+    <% if (user.role === 'admin') { %><a href="/admin/users">Users</a><a href="/admin/logs">Audit log</a><% } %>
     <a href="/account/password">Account</a>
     <form method="post" action="/logout" class="inline">
       <button class="linklike">Log out <span class="muted-on-dark">(<%= user.username %>, <%= user.role %>)</span></button>

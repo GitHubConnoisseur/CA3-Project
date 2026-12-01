@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const logAudit = require('../audit');
 const { requireLogin, requireRole } = require('../middleware/auth');
 const { appointmentsFor, patientIdFor } = require('../queries');
 
@@ -22,8 +23,10 @@ router.post('/', requireRole('receptionist', 'patient'), (req, res) => {
   if (!pid || !doctor_id || !starts_at || !reason) {
     return res.status(400).render('appointments/form', { title: 'Book appointment', appt: req.body, errors: ['All fields are required.'], action: '/appointments', ...formCtx(req) });
   }
-  db.prepare('INSERT INTO appointments (patient_id, doctor_id, starts_at, reason, created_by) VALUES (?, ?, ?, ?, ?)')
+  const result = db.prepare('INSERT INTO appointments (patient_id, doctor_id, starts_at, reason, created_by) VALUES (?, ?, ?, ?, ?)')
     .run(pid, doctor_id, starts_at, reason, req.user.id);
+  // Describe booking context without copying potentially sensitive appointment reasons.
+  logAudit(req.user, 'appointment.created', 'appointment', result.lastInsertRowid, `Booked for patient ${pid} with doctor ${doctor_id} at ${starts_at}.`);
   req.session.flash = { type: 'ok', msg: 'Appointment booked.' };
   res.redirect('/appointments');
 });
@@ -35,14 +38,22 @@ router.get('/:id/edit', requireRole('receptionist'), (req, res) => {
 });
 
 router.post('/:id/status', (req, res) => {
+  const appointment = db.prepare('SELECT status FROM appointments WHERE id = ?').get(req.params.id);
+  if (!appointment) return res.status(404).render('error', { title: 'Not found', message: 'Appointment not found.' });
   db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(req.body.status, req.params.id);
+  // Record who changed the appointment and the before/after status.
+  logAudit(req.user, 'appointment.status_changed', 'appointment', req.params.id, `Status changed from ${appointment.status} to ${req.body.status}.`);
   req.session.flash = { type: 'ok', msg: `Appointment ${req.body.status}.` };
   res.redirect('/appointments');
 });
 
 router.post('/:id', requireRole('receptionist'), (req, res) => {
   const { doctor_id, starts_at, reason } = req.body;
+  const appointment = db.prepare('SELECT id FROM appointments WHERE id = ?').get(req.params.id);
+  if (!appointment) return res.status(404).render('error', { title: 'Not found', message: 'Appointment not found.' });
   db.prepare('UPDATE appointments SET doctor_id = ?, starts_at = ?, reason = ? WHERE id = ?').run(doctor_id, starts_at, reason, req.params.id);
+  // Log appointment rescheduling without recording the clinical reason text.
+  logAudit(req.user, 'appointment.updated', 'appointment', req.params.id, `Rescheduled with doctor ${doctor_id} at ${starts_at}.`);
   req.session.flash = { type: 'ok', msg: 'Appointment updated.' };
   res.redirect('/appointments');
 });

@@ -2,6 +2,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const cfg = require('../config');
 const db = require('../db');
+const logAudit = require('../audit');
 const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
@@ -45,10 +46,14 @@ router.post('/login', async (req, res) => {
   db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(u.id);
   
   req.session.user = { id: u.id, username: u.username, role: u.role, full_name: u.full_name };
+  // Record successful sign-ins without storing credentials or failed password attempts.
+  logAudit(u, 'auth.login', 'user', u.id, `Successful sign-in for ${u.username}.`);
   res.redirect('/');
 });
 
 router.post('/logout', (req, res) => {
+  // Record the signed-in actor before destroying the session.
+  logAudit(req.user || req.session.user, 'auth.logout', 'user', req.user?.id || req.session.user?.id, 'User signed out.');
   req.session.destroy(() => res.redirect('/login'));
 });
 
@@ -63,11 +68,14 @@ router.post('/register', async (req, res) => {
   if (errors.length) return res.status(400).render('register', { title: 'Register', errors, f: req.body });
 
   const hash = await bcrypt.hash(password, cfg.bcryptCost);
-  db.transaction(() => {
+  const userId = db.transaction(() => {
     const uid = db.prepare("INSERT INTO users (username, password_hash, role, full_name) VALUES (?, ?, 'patient', ?)")
       .run(username, hash, `${first_name} ${last_name}`).lastInsertRowid;
     db.prepare('INSERT INTO patients (user_id, first_name, last_name, dob) VALUES (?, ?, ?, ?)').run(uid, first_name, last_name, dob);
+    return uid;
   })();
+  // Attribute a self-registration to the newly created patient account.
+  logAudit({ id: userId, username, full_name: `${first_name} ${last_name}`, role: 'patient' }, 'account.created', 'user', userId, 'Patient account created through self-registration.');
   res.redirect('/login?registered=1');
 });
 
@@ -82,6 +90,8 @@ router.post('/account/password', requireLogin, async (req, res) => {
   if (password !== confirm) errors.push('New passwords do not match.');
   if (errors.length) return res.status(400).render('account', { title: 'Account', errors });
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await bcrypt.hash(password, cfg.bcryptCost), req.user.id);
+  // Record account maintenance without writing either password to the audit trail.
+  logAudit(req.user, 'account.password_changed', 'user', req.user.id, 'User changed their password.');
   req.session.flash = { type: 'ok', msg: 'Password changed.' };
   res.redirect('/');
 });

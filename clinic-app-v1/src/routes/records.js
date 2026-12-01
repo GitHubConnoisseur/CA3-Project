@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const logAudit = require('../audit');
 const { requireLogin, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -22,6 +23,8 @@ router.post('/patients/:pid/records', requireRole('doctor'), (req, res) => {
     return res.status(400).render('records/form', { title: 'New clinical record', patient: p, record: req.body, errors: ['Diagnosis and notes are required.'], action: `/patients/${p.id}/records` });
   }
   const r = db.prepare('INSERT INTO records (patient_id, doctor_id, diagnosis, notes) VALUES (?, ?, ?, ?)').run(p.id, req.user.id, diagnosis, notes);
+  // Audit the clinical-record action using IDs only, never diagnosis or notes.
+  logAudit(req.user, 'doctor.record_created', 'record', r.lastInsertRowid, `Created clinical record for patient ${p.id}.`);
   req.session.flash = { type: 'ok', msg: 'Record saved.' };
   res.redirect('/records/' + r.lastInsertRowid);
 });
@@ -40,7 +43,11 @@ router.get('/records/:id/edit', requireRole('doctor'), (req, res) => {
 
 router.post('/records/:id', requireRole('doctor'), (req, res) => {
   const { diagnosis, notes } = req.body;
+  const record = db.prepare('SELECT patient_id FROM records WHERE id = ?').get(req.params.id);
+  if (!record) return notFound(res);
   db.prepare("UPDATE records SET diagnosis = ?, notes = ?, updated_at = datetime('now') WHERE id = ?").run(diagnosis, notes, req.params.id);
+  // Track the doctor and affected patient while keeping clinical content out of the log.
+  logAudit(req.user, 'doctor.record_updated', 'record', req.params.id, `Updated clinical record for patient ${record.patient_id}.`);
   req.session.flash = { type: 'ok', msg: 'Record updated.' };
   res.redirect('/records/' + req.params.id);
 });
@@ -48,6 +55,8 @@ router.post('/records/:id', requireRole('doctor'), (req, res) => {
 router.post('/records/:id/delete', requireRole('doctor'), (req, res) => {
   const rec = db.prepare('SELECT * FROM records WHERE id = ?').get(req.params.id);
   if (!rec) return notFound(res);
+  // Record the deletion before removing the record and its patient association.
+  logAudit(req.user, 'doctor.record_deleted', 'record', rec.id, `Deleted clinical record for patient ${rec.patient_id}.`);
   db.prepare('DELETE FROM records WHERE id = ?').run(rec.id);
   req.session.flash = { type: 'ok', msg: 'Record deleted.' };
   res.redirect('/patients/' + rec.patient_id);

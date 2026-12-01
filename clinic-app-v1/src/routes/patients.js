@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('../db');
+const logAudit = require('../audit');
 const { requireLogin, requireRole } = require('../middleware/auth');
 
 const router = express.Router();
@@ -56,6 +57,8 @@ router.post('/:id', requireRole('receptionist'), (req, res) => {
 router.post('/:id/delete', requireRole('admin'), (req, res) => {
   const p = db.prepare('SELECT * FROM patients WHERE id = ?').get(req.params.id);
   if (!p) return notFound(res);
+  // Preserve the admin action and target before cascading patient data is removed.
+  logAudit(req.user, 'admin.patient_deleted', 'patient', p.id, `Deleted patient ${p.first_name} ${p.last_name}.`);
   db.prepare('DELETE FROM patients WHERE id = ?').run(p.id);
   if (p.user_id) db.prepare('DELETE FROM users WHERE id = ?').run(p.user_id);
   req.session.flash = { type: 'ok', msg: 'Patient deleted.' };
