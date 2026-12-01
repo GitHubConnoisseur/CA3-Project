@@ -30,7 +30,7 @@ router.post('/login', async (req, res) => {
     db.prepare(`
       UPDATE users 
       SET failed_attempts = failed_attempts + 1, 
-          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+15 minutes') ELSE locked_until END 
+          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+1 minutes') ELSE locked_until END 
       WHERE id = ?
     `).run(u.id);
     
