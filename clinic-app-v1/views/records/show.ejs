@@ -12,7 +12,7 @@
 <% if (canEdit) { %>
 <div class="actions">
   <a class="btn" href="/records/<%= record.id %>/edit">Edit</a>
-  <form method="post" action="/records/<%= record.id %>/delete" data-confirm="Delete this clinical record?"><button class="danger">Delete</button>
+  <form method="post" action="/records/<%= record.id %>/delete" data-confirm="Delete this clinical record?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="danger">Delete</button>
   </form>
 </div>
 <% } %>

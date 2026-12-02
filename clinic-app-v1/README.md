@@ -43,6 +43,10 @@ To reset the database on Windows PowerShell: `Remove-Item -Recurse data`, then `
 - **Doctor** - view patients; create, edit, delete clinical records; complete appointments
 - **Admin** - manage staff accounts; delete patients
 
+## CSRF protection
+
+Every POST request must include a session-bound CSRF token. The token is rendered into application forms and requests with a missing or invalid token are rejected.
+
 ## Audit log
 
 Administrators can view recent activity at **Audit log** in the navigation. Entries record the actor name, username and role, action, affected item, timestamp, and a short explanation. Successful sign-ins and sign-outs, account creation and maintenance, appointment activity, administrator changes, and doctor record changes are recorded. Passwords and clinical record contents are not copied into the log.

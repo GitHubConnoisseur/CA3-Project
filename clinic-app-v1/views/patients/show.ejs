@@ -4,7 +4,7 @@
   <% if (user.role === 'receptionist') { %><a class="btn" href="/patients/<%= patient.id %>/edit">Edit details</a><% } %>
   <% if (user.role === 'doctor') { %><a class="btn primary" href="/patients/<%= patient.id %>/records/new">Add clinical record</a><% } %>
   <% if (user.role === 'admin') { %>
-  <form method="post" action="/patients/<%= patient.id %>/delete" data-confirm="Permanently delete this patient and all related appointments and records?"><button class="danger">Delete patient</button>
+  <form method="post" action="/patients/<%= patient.id %>/delete" data-confirm="Permanently delete this patient and all related appointments and records?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="danger">Delete patient</button>
   </form>
   <% } %>
 </div>

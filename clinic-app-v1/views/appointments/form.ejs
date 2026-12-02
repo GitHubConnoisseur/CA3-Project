@@ -3,6 +3,7 @@
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <% if (user.role === 'receptionist' && !appt.id) { %>
     <label>Patient
       <select name="patient_id" required>

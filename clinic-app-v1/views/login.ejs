@@ -4,6 +4,7 @@
   <% if (registered) { %><div class="flash ok">Account created. You can log in now.</div><% } %>
   <% if (error) { %><div class="flash err" role="alert"><%= error %></div><% } %>
   <form method="post" action="/login" autocomplete="on">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Username <input name="username" value="<%= username %>" maxlength="50" required autofocus autocomplete="username"></label>
     <label>Password <input type="password" name="password" maxlength="200" required autocomplete="current-password"></label>
     <button class="primary">Log in</button>

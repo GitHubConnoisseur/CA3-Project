@@ -2,6 +2,7 @@ const path = require('path');
 const express = require('express');
 const session = require('express-session');
 const cfg = require('./config');
+const csrfProtection = require('./middleware/csrf');
 const { requireLogin } = require('./middleware/auth');
 const { appointmentsFor, patientIdFor } = require('./queries');
 
@@ -20,6 +21,7 @@ app.use((req, res, next) => {
   delete req.session.flash;
   next();
 });
+app.use(csrfProtection);
 
 app.get('/', requireLogin, (req, res) => {
   res.render('dashboard', {

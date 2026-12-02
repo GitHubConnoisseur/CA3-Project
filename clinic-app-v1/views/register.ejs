@@ -3,6 +3,7 @@
   <h1>Patient registration</h1>
   <%- include('partials/errors') %>
   <form method="post" action="/register">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Username <input name="username" value="<%= f.username || '' %>" maxlength="30" required autocomplete="username"></label>
     <label>First name <input name="first_name" value="<%= f.first_name || '' %>" maxlength="60" required></label>
     <label>Last name <input name="last_name" value="<%= f.last_name || '' %>" maxlength="60" required></label>

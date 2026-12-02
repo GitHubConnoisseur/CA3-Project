@@ -14,7 +14,7 @@ test.before(() => new Promise(r => { server = app.listen(0, '127.0.0.1', () => {
 test.after(() => { server.close(); db.close(); });
 
 class Client {
-  constructor() { this.jar = {}; }
+  constructor() { this.jar = {}; this.csrfToken = null; }
   async req(method, path, body) {
     const headers = {};
     const cookie = Object.entries(this.jar).map(([k, v]) => `${k}=${v}`).join('; ');
@@ -23,12 +23,15 @@ class Client {
     if (body) { headers['content-type'] = 'application/x-www-form-urlencoded'; payload = new URLSearchParams(body).toString(); }
     const r = await fetch(base + path, { method, headers, body: payload, redirect: 'manual' });
     for (const c of r.headers.getSetCookie()) { const [kv] = c.split(';'); const i = kv.indexOf('='); this.jar[kv.slice(0, i)] = kv.slice(i + 1); }
-    return { status: r.status, text: await r.text(), location: r.headers.get('location') };
+    const text = await r.text();
+    const csrf = text.match(/name="_csrf" value="([a-f0-9]{64})"/);
+    if (csrf) this.csrfToken = csrf[1];
+    return { status: r.status, text, location: r.headers.get('location') };
   }
   get(p) { return this.req('GET', p); }
-  post(p, b = {}) { return this.req('POST', p, b); }
+  post(p, b = {}) { return this.req('POST', p, { ...b, _csrf: this.csrfToken || '' }); }
 }
-const login = async (u, p) => { const c = new Client(); const r = await c.post('/login', { username: u, password: p }); assert.equal(r.status, 302, `login ${u}`); return c; };
+const login = async (u, p) => { const c = new Client(); await c.get('/login'); const r = await c.post('/login', { username: u, password: p }); assert.equal(r.status, 302, `login ${u}`); return c; };
 const id = (sql, ...a) => db.prepare(sql).get(...a).id;
 const future = days => new Date(Date.now() + days * 86400000).toISOString().slice(0, 10) + 'T10:00';
 
@@ -45,8 +48,24 @@ test('every role can log in and see the dashboard', async () => {
 });
 
 test('wrong password is rejected', async () => {
-  const r = await new Client().post('/login', { username: 'admin', password: 'wrong' });
+  const c = new Client();
+  await c.get('/login');
+  const r = await c.post('/login', { username: 'admin', password: 'wrong' });
   assert.equal(r.status, 401);
+});
+
+test('POST requests without a matching CSRF token are rejected', async () => {
+  const c = new Client();
+  await c.get('/register');
+  const payload = { username: 'csrf-test', password: 'a-test-password', confirm: 'a-test-password', first_name: 'CSRF', last_name: 'Test', dob: '2000-02-02' };
+
+  const missing = await c.req('POST', '/register', payload);
+  assert.equal(missing.status, 403);
+  const other = new Client();
+  await other.get('/register');
+  const crossSession = await other.req('POST', '/register', { ...payload, _csrf: c.csrfToken });
+  assert.equal(crossSession.status, 403);
+  assert.equal(db.prepare("SELECT 1 FROM users WHERE username = 'csrf-test'").get(), undefined);
 });
 
 test('receptionist: patient CRUD (create, read, update) and appointment booking', async () => {
@@ -88,6 +107,7 @@ test('patient: sees own details, appointments and records; can book and cancel',
 
 test('patient self-registration creates a patient account that can log in', async () => {
   const c = new Client();
+  await c.get('/register');
   const r = await c.post('/register', { username: 'newpatient', password: 'a-test-password', confirm: 'a-test-password', first_name: 'New', last_name: 'Patient', dob: '2000-02-02' });
   assert.equal(r.status, 302);
   assert.equal(db.prepare("SELECT role FROM users WHERE username = 'newpatient'").get().role, 'patient');

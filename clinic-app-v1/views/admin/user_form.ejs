@@ -3,6 +3,7 @@
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <% if (!target.id) { %>
     <label>Username <input name="username" value="<%= target.username || '' %>" maxlength="30" required></label>
     <% } else { %><p>Username: <strong><%= target.username %></strong></p><% } %>

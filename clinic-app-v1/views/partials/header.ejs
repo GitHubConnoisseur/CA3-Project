@@ -18,6 +18,7 @@
     <% if (user.role === 'admin') { %><a href="/admin/users">Users</a><a href="/admin/logs">Audit log</a><% } %>
     <a href="/account/password">Account</a>
     <form method="post" action="/logout" class="inline">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
       <button class="linklike">Log out <span class="muted-on-dark">(<%= user.username %>, <%= user.role %>)</span></button>
     </form>
   </nav>

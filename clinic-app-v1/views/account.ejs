@@ -4,6 +4,7 @@
   <p>Signed in as <strong><%= user.full_name %></strong> (<%= user.role %>).</p>
   <%- include('partials/errors') %>
   <form method="post" action="/account/password">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>Current password <input type="password" name="current" required autocomplete="current-password"></label>
     <label>New password <input type="password" name="password" maxlength="128" required autocomplete="new-password"></label>
     <label>Confirm new password <input type="password" name="confirm" maxlength="128" required autocomplete="new-password"></label>

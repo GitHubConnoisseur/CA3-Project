@@ -12,9 +12,9 @@
         <% if (a.status === 'scheduled') { %>
           <% if (user.role === 'receptionist') { %><a href="/appointments/<%= a.id %>/edit">Reschedule</a><% } %>
           <% if (user.role === 'doctor') { %>
-            <form method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="status" value="completed"><button>Mark done</button></form>
+            <form method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="status" value="completed"><button>Mark done</button></form>
           <% } %>
-          <form method="post" action="/appointments/<%= a.id %>/status" data-confirm="Cancel this appointment?"><input type="hidden" name="status" value="cancelled"><button class="danger">Cancel</button></form>
+          <form method="post" action="/appointments/<%= a.id %>/status" data-confirm="Cancel this appointment?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="status" value="cancelled"><button class="danger">Cancel</button></form>
         <% } %>
       </td>
     </tr>

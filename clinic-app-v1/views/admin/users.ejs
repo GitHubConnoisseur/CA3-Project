@@ -10,7 +10,7 @@
       <td class="row">
         <a href="/admin/users/<%= u.id %>/edit">Edit</a>
         <% if (u.id !== user.id) { %>
-        <form method="post" action="/admin/users/<%= u.id %>/delete" data-confirm="Delete account '<%= u.username %>'?"><button class="danger">Delete</button></form>
+        <form method="post" action="/admin/users/<%= u.id %>/delete" data-confirm="Delete account '<%= u.username %>'?"><input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="danger">Delete</button></form>
         <% } %>
       </td>
     </tr>

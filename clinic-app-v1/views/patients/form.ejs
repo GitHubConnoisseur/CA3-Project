@@ -3,6 +3,7 @@
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
   <form method="post" action="<%= action %>">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <label>First name <input name="first_name" value="<%= patient.first_name || '' %>" maxlength="60" required></label>
     <label>Last name <input name="last_name" value="<%= patient.last_name || '' %>" maxlength="60" required></label>
     <label>Date of birth <input type="date" name="dob" value="<%= patient.dob || '' %>" required></label>
