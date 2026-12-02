@@ -18,7 +18,7 @@ router.post('/login', async (req, res) => {
   const { username, password } = req.body;
   
   // AI SECURITY: Query user and evaluate if current time is past locked_until
-  const u = db.prepare('SELECT *, datetime("now") < locked_until AS is_locked FROM users WHERE username = ?').get(username || '');
+  const u = db.prepare("SELECT *, datetime('now') < locked_until AS is_locked FROM users WHERE username = ?").get(username || '');
 
   // AI SECURITY: Always runs bcrypt.compare even if the user is missing or inactive
   const passwordMatch = await bcrypt.compare(
@@ -37,15 +37,15 @@ router.post('/login', async (req, res) => {
   }
   
   if (!(await bcrypt.compare(password || '', u.password_hash))) {
-    // AI SECURITY: Increment failed attempts and set 15-minute lockout if threshold (5) is reached
+    // AI SECURITY: Increment failed attempts and set 1-minute lockout if threshold (5) is reached
     db.prepare(`
       UPDATE users 
       SET failed_attempts = failed_attempts + 1, 
-          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+15 minutes') ELSE locked_until END 
+          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+1 minutes') ELSE locked_until END 
       WHERE id = ?
     `).run(u.id);
     
-    const updated = db.prepare('SELECT datetime("now") < locked_until AS is_locked FROM users WHERE id = ?').get(u.id);
+    const updated = db.prepare("SELECT datetime('now') < locked_until AS is_locked FROM users WHERE id = ?").get(u.id);
     const errorMsg = updated.is_locked 
       ? 'Account is locked due to repeated failed logins. Please try again later.' 
       : 'Invalid username or password.';
