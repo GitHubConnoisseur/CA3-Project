@@ -7,9 +7,6 @@ const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 
-// AI SECURITY: Pre-computed dummy hash for constant-time comparison when username is not found
-const DUMMY_HASH = '$2a$10$123456789012345678901uL8.7tW0vG0m3x3x3x3x3x3x3x3x3x3u';
-
 router.get('/login', (req, res) => {
   if (req.session.user) return res.redirect('/');
   res.render('login', { title: 'Log in', error: null, username: '', registered: req.query.registered === '1' });
@@ -19,16 +16,8 @@ router.post('/login', async (req, res) => {
   const { username, password } = req.body;
   
   // AI SECURITY: Query user and evaluate if current time is past locked_until
-  const u = db.prepare('SELECT *, datetime("now") < locked_until AS is_locked FROM users WHERE username = ?').get(username || '');
-
-  // AI SECURITY: Always runs bcrypt.compare even if the user is missing or inactive
-  const passwordMatch = await bcrypt.compare(
-    password || '', 
-    u && u.active ? u.password_hash : DUMMY_HASH
-  );
-
+  const u = db.prepare("SELECT *, datetime('now') < locked_until AS is_locked FROM users WHERE username = ?").get(username || '');
   if (!u || !u.active) {
-    // AI SECURITY: Return a single generic error message for unknown usernames and wrong passwords
     return res.status(401).render('login', { title: 'Log in', error: 'Invalid username or password.', username: username || '', registered: false });
   }
   
@@ -42,11 +31,11 @@ router.post('/login', async (req, res) => {
     db.prepare(`
       UPDATE users 
       SET failed_attempts = failed_attempts + 1, 
-          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+15 minutes') ELSE locked_until END 
+          locked_until = CASE WHEN failed_attempts + 1 >= 5 THEN datetime('now', '+1 minutes') ELSE locked_until END 
       WHERE id = ?
     `).run(u.id);
     
-    const updated = db.prepare('SELECT datetime("now") < locked_until AS is_locked FROM users WHERE id = ?').get(u.id);
+    const updated = db.prepare("SELECT datetime('now') < locked_until AS is_locked FROM users WHERE id = ?").get(u.id);
     const errorMsg = updated.is_locked 
       ? 'Account is locked due to repeated failed logins. Please try again later.' 
       : 'Invalid username or password.';

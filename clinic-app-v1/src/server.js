@@ -36,11 +36,7 @@ app.use('/appointments', require('./routes/appointments'));
 app.use('/', require('./routes/records'));
 app.use('/admin', require('./routes/admin'));
 
-// AI SECURITY: Centralized error handling middleware to catch database errors and unexpected exceptions, preventing debug details or stack traces from leaking to users
-app.use((err, req, res, next) => {
-  console.error(err);
-  res.status(500).render('error', { title: 'Error', message: 'An unexpected error occurred.' });
-});
+app.use((req, res) => res.status(404).render('error', { title: 'Not found', message: 'Page not found.' }));
 
 if (require.main === module) {
   app.listen(cfg.port, () => console.log(`Meridian Clinic v0 running on http://localhost:${cfg.port}`));
