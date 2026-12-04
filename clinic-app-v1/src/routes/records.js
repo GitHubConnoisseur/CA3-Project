@@ -29,10 +29,38 @@ router.post('/patients/:pid/records', requireRole('doctor'), (req, res) => {
   res.redirect('/records/' + r.lastInsertRowid);
 });
 
+/* v0 Baseline implementation
 router.get('/records/:id', (req, res) => {
   const rec = db.prepare('SELECT r.*, u.full_name AS doctor_name FROM records r JOIN users u ON u.id = r.doctor_id WHERE r.id = ?').get(req.params.id);
   if (!rec) return notFound(res);
   res.render('records/show', { title: 'Clinical record', record: rec, patient: patientOf(rec.patient_id), canEdit: req.user.role === 'doctor' });
+});
+*/
+
+// AI SECURITY: Enforce Broken Object Level Authorization (BOLA) control
+router.get('/records/:id', (req, res) => {
+    const rec = db.prepare('SELECT r.*, u.full_name AS doctor_name FROM records r JOIN users u ON u.id = r.doctor_id WHERE r.id = ?').get(req.params.id);
+    if (!rec) return notFound(res);
+
+    // AI SECURITY: Enforce BOLA / IDOR ownership and role authorization (SEC-03)
+    const isDoctorOrStaff = req.user.role === 'doctor' || req.user.role === 'receptionist' || req.user.role === 'admin';
+    const patientRecord = db.prepare('SELECT id FROM patients WHERE user_id = ?').get(req.user.id);
+    const isOwner = patientRecord && patientRecord.id === rec.patient_id;
+
+    if (!isDoctorOrStaff && !isOwner) {
+        console.warn(`[SECURITY ALERT] BOLA attempt blocked: User ${req.user.id} (${req.user.role}) attempted to view Record ${req.params.id}`);
+        return res.status(403).render('error', {
+            title: 'Access Denied',
+            message: 'You do not have permission to view this clinical record.'
+        });
+    }
+
+    res.render('records/show', {
+        title: 'Clinical record',
+        record: rec,
+        patient: patientOf(rec.patient_id),
+        canEdit: req.user.role === 'doctor'
+    });
 });
 
 router.get('/records/:id/edit', requireRole('doctor'), (req, res) => {

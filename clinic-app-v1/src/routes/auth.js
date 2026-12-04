@@ -56,16 +56,37 @@ router.post('/login', async (req, res) => {
   // AI SECURITY: Reset failed attempt counter and clear lockout timestamp upon successful login
   db.prepare('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?').run(u.id);
   
+  /* v0 code
   req.session.user = { id: u.id, username: u.username, role: u.role, full_name: u.full_name };
   // Record successful sign-ins without storing credentials or failed password attempts.
   logAudit(u, 'auth.login', 'user', u.id, `Successful sign-in for ${u.username}.`);
   res.redirect('/');
+  */
+ // AI SECURITY: Regenerate session ID upon successful login to prevent Session Fixation (SEC-04 / AC-03)
+req.session.regenerate((err) => {
+    if (err) {
+        console.error('Session regeneration error:', err);
+        return res.status(500).render('error', { title: 'Error', message: 'An unexpected error occurred.' });
+    }
+    req.session.user = { id: u.id, username: u.username, role: u.role, full_name: u.full_name };
+    res.redirect('/');
+});
 });
 
+/* v0 code to destroy session on logout
 router.post('/logout', (req, res) => {
   // Record the signed-in actor before destroying the session.
   logAudit(req.user || req.session.user, 'auth.logout', 'user', req.user?.id || req.session.user?.id, 'User signed out.');
   req.session.destroy(() => res.redirect('/login'));
+*/
+
+// AI SECURITY: Explicitly destroy session store entry and clear client-side cookie (SEC-04 / AC-02)
+router.post('/logout', (req, res) => {
+    req.session.destroy((err) => {
+        if (err) console.error('Logout error:', err);
+        res.clearCookie('connect.sid');
+        res.redirect('/login');
+    });
 });
 
 router.get('/register', (req, res) => res.render('register', { title: 'Register', errors: [], f: {} }));

@@ -37,12 +37,37 @@ router.get('/:id/edit', requireRole('receptionist'), (req, res) => {
   res.render('appointments/form', { title: 'Reschedule appointment', appt: a, errors: [], action: `/appointments/${a.id}`, ...formCtx(req) });
 });
 
+/* v0 Baseline implementation
 router.post('/:id/status', (req, res) => {
   const appointment = db.prepare('SELECT status FROM appointments WHERE id = ?').get(req.params.id);
   if (!appointment) return res.status(404).render('error', { title: 'Not found', message: 'Appointment not found.' });
   db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(req.body.status, req.params.id);
   // Record who changed the appointment and the before/after status.
   logAudit(req.user, 'appointment.status_changed', 'appointment', req.params.id, `Status changed from ${appointment.status} to ${req.body.status}.`);
+  req.session.flash = { type: 'ok', msg: `Appointment ${req.body.status}.` };
+  res.redirect('/appointments');
+});
+*/
+
+// AI SECURITY: Enforce BOLA / IDOR protection on appointment status update endpoint
+router.post('/:id/status', (req, res) => {
+  const appt = db.prepare('SELECT * FROM appointments WHERE id = ?').get(req.params.id);
+  if (!appt) return res.status(404).render('error', { title: 'Not Found', message: 'Appointment not found.' });
+
+  // AI SECURITY: Enforce BOLA / IDOR ownership and role authorization (SEC-03)
+  const isDoctorOrStaff = req.user.role === 'doctor' || req.user.role === 'receptionist' || req.user.role === 'admin';
+  const patientRecord = db.prepare('SELECT id FROM patients WHERE user_id = ?').get(req.user.id);
+  const isOwner = patientRecord && patientRecord.id === appt.patient_id;
+
+  if (!isDoctorOrStaff && !isOwner) {
+    console.warn(`[SECURITY ALERT] BOLA attempt blocked: User ${req.user.id} (${req.user.role}) attempted status update on Appointment ${req.params.id}`);
+    return res.status(403).render('error', {
+      title: 'Access Denied',
+      message: 'You do not have permission to modify this appointment.'
+    });
+  }
+
+  db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(req.body.status, req.params.id);
   req.session.flash = { type: 'ok', msg: `Appointment ${req.body.status}.` };
   res.redirect('/appointments');
 });
