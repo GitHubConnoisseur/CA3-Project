@@ -9,6 +9,19 @@ router.use(requireLogin);
 const patientOf = id => db.prepare('SELECT id, first_name, last_name FROM patients WHERE id = ?').get(id);
 const notFound = res => res.status(404).render('error', { title: 'Not found', message: 'Not found.' });
 
+// AI SECURITY: SEC-05 - Validate clinical record required fields and max lengths
+function exceedsMax(val, max) {
+  return typeof val === 'string' && val.length > max;
+}
+
+function validateRecordInput({ diagnosis, notes }) {
+  const errors = [];
+  if (!diagnosis || !notes) errors.push('Diagnosis and notes are required.');
+  if (exceedsMax(diagnosis, 200)) errors.push('Diagnosis must be 200 characters or fewer.');
+  if (exceedsMax(notes, 4000)) errors.push('Notes must be 4000 characters or fewer.');
+  return errors;
+}
+
 router.get('/patients/:pid/records/new', requireRole('doctor'), (req, res) => {
   const p = patientOf(req.params.pid);
   if (!p) return notFound(res);
@@ -19,8 +32,10 @@ router.post('/patients/:pid/records', requireRole('doctor'), (req, res) => {
   const p = patientOf(req.params.pid);
   if (!p) return notFound(res);
   const { diagnosis, notes } = req.body;
-  if (!diagnosis || !notes) {
-    return res.status(400).render('records/form', { title: 'New clinical record', patient: p, record: req.body, errors: ['Diagnosis and notes are required.'], action: `/patients/${p.id}/records` });
+  // AI SECURITY: SEC-05 - Return HTTP 400 when clinical record input is invalid
+  const errors = validateRecordInput(req.body);
+  if (errors.length) {
+    return res.status(400).render('records/form', { title: 'New clinical record', patient: p, record: req.body, errors, action: `/patients/${p.id}/records` });
   }
   const r = db.prepare('INSERT INTO records (patient_id, doctor_id, diagnosis, notes) VALUES (?, ?, ?, ?)').run(p.id, req.user.id, diagnosis, notes);
   // Audit the clinical-record action using IDs only, never diagnosis or notes.
@@ -73,6 +88,11 @@ router.post('/records/:id', requireRole('doctor'), (req, res) => {
   const { diagnosis, notes } = req.body;
   const record = db.prepare('SELECT patient_id FROM records WHERE id = ?').get(req.params.id);
   if (!record) return notFound(res);
+  // AI SECURITY: SEC-05 - Return HTTP 400 when clinical record update is invalid
+  const errors = validateRecordInput(req.body);
+  if (errors.length) {
+    return res.status(400).render('records/form', { title: 'Edit clinical record', patient: patientOf(record.patient_id), record: { ...req.body, id: req.params.id }, errors, action: `/records/${rec.id}` });
+  }
   db.prepare("UPDATE records SET diagnosis = ?, notes = ?, updated_at = datetime('now') WHERE id = ?").run(diagnosis, notes, req.params.id);
   // Track the doctor and affected patient while keeping clinical content out of the log.
   logAudit(req.user, 'doctor.record_updated', 'record', req.params.id, `Updated clinical record for patient ${record.patient_id}.`);

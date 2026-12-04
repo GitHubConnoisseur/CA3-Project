@@ -10,6 +10,16 @@ const app = express();
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
 
+// AI SECURITY: SEC-05 - Set Content-Security-Policy and X-Frame-Options headers before routes
+app.use((req, res, next) => {
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+  );
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
+
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(express.urlencoded({ extended: true }));
 // v0 session initialization

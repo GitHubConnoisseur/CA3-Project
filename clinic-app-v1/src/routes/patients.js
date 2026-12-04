@@ -8,6 +8,39 @@ router.use(requireLogin);
 
 const notFound = res => res.status(404).render('error', { title: 'Not found', message: 'Patient not found.' });
 
+// AI SECURITY: SEC-05 - Validate patient date format, email format, and field lengths
+function isValidIsoDate(val) {
+  if (typeof val !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(val)) return false;
+  const [y, m, d] = val.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
+
+function isValidEmail(val) {
+  return typeof val === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+}
+
+function exceedsMax(val, max) {
+  return typeof val === 'string' && val.length > max;
+}
+
+function validatePatientInput({ first_name, last_name, dob, phone, email, address }) {
+  const errors = [];
+  if (!first_name || !last_name || !dob) {
+    errors.push('First name, last name and date of birth are required.');
+  }
+  if (exceedsMax(first_name, 60)) errors.push('First name must be 60 characters or fewer.');
+  if (exceedsMax(last_name, 60)) errors.push('Last name must be 60 characters or fewer.');
+  if (dob && !isValidIsoDate(dob)) errors.push('Date of birth must be a valid date (YYYY-MM-DD).');
+  if (phone && exceedsMax(phone, 30)) errors.push('Phone number must be 30 characters or fewer.');
+  if (email) {
+    if (exceedsMax(email, 120)) errors.push('Email must be 120 characters or fewer.');
+    if (!isValidEmail(email)) errors.push('Email must be a valid email address.');
+  }
+  if (address && exceedsMax(address, 250)) errors.push('Address must be 250 characters or fewer.');
+  return errors;
+}
+
 router.get('/', requireRole('admin', 'receptionist', 'doctor'), (req, res) => {
   const q = req.query.q || '';
   const like = '%' + q + '%';
@@ -20,8 +53,10 @@ router.get('/new', requireRole('receptionist'), (req, res) =>
 
 router.post('/', requireRole('receptionist'), (req, res) => {
   const { first_name, last_name, dob, phone, email, address } = req.body;
-  if (!first_name || !last_name || !dob) {
-    return res.status(400).render('patients/form', { title: 'New patient', patient: req.body, errors: ['First name, last name and date of birth are required.'], action: '/patients' });
+  // AI SECURITY: SEC-05 - Return HTTP 400 when patient input fails validation
+  const errors = validatePatientInput(req.body);
+  if (errors.length) {
+    return res.status(400).render('patients/form', { title: 'New patient', patient: req.body, errors, action: '/patients' });
   }
   const r = db.prepare('INSERT INTO patients (first_name, last_name, dob, phone, email, address) VALUES (?, ?, ?, ?, ?, ?)')
     .run(first_name, last_name, dob, phone || null, email || null, address || null);
@@ -69,8 +104,10 @@ router.get('/:id/edit', requireRole('receptionist'), (req, res) => {
 
 router.post('/:id', requireRole('receptionist'), (req, res) => {
   const { first_name, last_name, dob, phone, email, address } = req.body;
-  if (!first_name || !last_name || !dob) {
-    return res.status(400).render('patients/form', { title: 'Edit patient', patient: { ...req.body, id: req.params.id }, errors: ['First name, last name and date of birth are required.'], action: `/patients/${req.params.id}` });
+  // AI SECURITY: SEC-05 - Return HTTP 400 when patient update fails validation
+  const errors = validatePatientInput(req.body);
+  if (errors.length) {
+    return res.status(400).render('patients/form', { title: 'Edit patient', patient: { ...req.body, id: req.params.id }, errors, action: `/patients/${req.params.id}` });
   }
   db.prepare('UPDATE patients SET first_name = ?, last_name = ?, dob = ?, phone = ?, email = ?, address = ? WHERE id = ?')
     .run(first_name, last_name, dob, phone || null, email || null, address || null, req.params.id);
