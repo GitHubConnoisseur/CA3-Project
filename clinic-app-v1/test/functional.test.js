@@ -52,6 +52,13 @@ test('wrong password is rejected', async () => {
   await c.get('/login');
   const r = await c.post('/login', { username: 'admin', password: 'wrong' });
   assert.equal(r.status, 401);
+  const unknown = await c.post('/login', { username: 'missing-user', password: 'another-wrong-password' });
+  assert.equal(unknown.status, 401);
+
+  const failed = db.prepare("SELECT * FROM audit_logs WHERE action = 'auth.login_failed'").all();
+  assert.ok(failed.some(log => log.actor_username === 'admin' && log.actor_role === 'unverified' && log.details.includes('password did not match')));
+  assert.ok(failed.some(log => log.actor_username === 'missing-user' && log.details.includes('no account matched')));
+  assert.ok(failed.every(log => !log.details.includes('wrong')));
 });
 
 test('POST requests without a matching CSRF token are rejected', async () => {

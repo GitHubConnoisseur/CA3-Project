@@ -7,6 +7,13 @@ const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 
+// Store failed attempts as unverified actors and never include the submitted password.
+function logFailedLogin(username, reason) {
+  const attemptedUsername = typeof username === 'string' ? username.slice(0, 100) : '';
+  logAudit({ id: null, username: attemptedUsername || '(blank)', full_name: 'Unverified login attempt', role: 'unverified' },
+    'auth.login_failed', 'login_attempt', null, `Rejected sign-in: ${reason}.`);
+}
+
 router.get('/login', (req, res) => {
   if (req.session.user) return res.redirect('/');
   res.render('login', { title: 'Log in', error: null, username: '', registered: req.query.registered === '1' });
@@ -18,15 +25,18 @@ router.post('/login', async (req, res) => {
   // AI SECURITY: Query user and evaluate if current time is past locked_until
   const u = db.prepare("SELECT *, datetime('now') < locked_until AS is_locked FROM users WHERE username = ?").get(username || '');
   if (!u || !u.active) {
+    logFailedLogin(username, u ? 'account is disabled' : 'no account matched the submitted username');
     return res.status(401).render('login', { title: 'Log in', error: 'Invalid username or password.', username: username || '', registered: false });
   }
   
   // AI SECURITY: Reject login immediately if account is locked
   if (u.is_locked) {
+    logFailedLogin(username, 'account is locked');
     return res.status(401).render('login', { title: 'Log in', error: 'Account is locked due to repeated failed logins. Please try again later.', username: username || '', registered: false });
   }
   
   if (!(await bcrypt.compare(password || '', u.password_hash))) {
+    logFailedLogin(username, 'password did not match');
     // AI SECURITY: Increment failed attempts and set 15-minute lockout if threshold (5) is reached
     db.prepare(`
       UPDATE users 
@@ -50,6 +60,7 @@ router.post('/login', async (req, res) => {
   logAudit(u, 'auth.login', 'user', u.id, `Successful sign-in for ${u.username}.`);
   res.redirect('/');
 });
+
 
 router.post('/logout', (req, res) => {
   // Record the signed-in actor before destroying the session.
