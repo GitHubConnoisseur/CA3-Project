@@ -11,7 +11,22 @@ app.set('views', path.join(__dirname, '..', 'views'));
 
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(express.urlencoded({ extended: true }));
-app.use(session({ secret: process.env.SESSION_SECRET || 'clinic-secret', resave: false, saveUninitialized: false }));
+// v0 session initialization
+// app.use(session({ secret: process.env.SESSION_SECRET || 'clinic-secret', resave: false, saveUninitialized: false }));
+
+// AI SECURITY: SEC-04 Secure Cookie Configuration & 15-Minute Timeout (AC-01, AC-04)
+app.use(session({
+    secret: process.env.SESSION_SECRET || 'clinic-secret',
+    resave: false,
+    saveUninitialized: false,
+    name: 'connect.sid',
+    cookie: {
+        httpOnly: true,         // AC-01: Blocks client-side JS access to cookie
+        sameSite: 'strict',     // AC-01: Enforces strict SameSite policy against CSRF
+        secure: false,          // AC-01: Set to false for local HTTP development (set to true in HTTPS production)
+        maxAge: 15 * 60 * 1000  // AC-04: 15-minute inactivity session expiration (in ms)
+    }
+}));
 
 app.use((req, res, next) => {
   req.user = req.session.user || null;

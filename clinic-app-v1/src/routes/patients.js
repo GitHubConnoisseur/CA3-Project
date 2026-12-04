@@ -28,11 +28,35 @@ router.post('/', requireRole('receptionist'), (req, res) => {
   res.redirect('/patients/' + r.lastInsertRowid);
 });
 
+/* v0 Basline implementaiton 
 router.get('/:id', (req, res) => {
   const p = db.prepare('SELECT * FROM patients WHERE id = ?').get(req.params.id);
   if (!p) return notFound(res);
   const appointments = db.prepare('SELECT a.*, u.full_name AS doctor_name FROM appointments a JOIN users u ON u.id = a.doctor_id WHERE a.patient_id = ? ORDER BY a.starts_at DESC').all(p.id);
   const records = db.prepare('SELECT r.*, u.full_name AS doctor_name FROM records r JOIN users u ON u.id = r.doctor_id WHERE r.patient_id = ? ORDER BY r.created_at DESC').all(p.id);
+  res.render('patients/show', { title: `${p.first_name} ${p.last_name}`, patient: p, appointments, records, access: 'clinical' });
+});
+*/
+
+// AI SECURITY: Enforce BOLA / IDOR protection on patient profile endpoints
+router.get('/:id', (req, res) => {
+  const p = db.prepare('SELECT * FROM patients WHERE id = ?').get(req.params.id);
+  if (!p) return notFound(res);
+
+  // AI SECURITY: Enforce BOLA / IDOR ownership and role authorization (SEC-03)
+  const isDoctorOrStaff = req.user.role === 'doctor' || req.user.role === 'receptionist' || req.user.role === 'admin';
+  const isOwner = p.user_id === req.user.id || p.id === req.user.id;
+
+  if (!isDoctorOrStaff && !isOwner) {
+    console.warn(`[SECURITY ALERT] BOLA attempt blocked: User ${req.user.id} (${req.user.role}) attempted to view Patient Profile ${req.params.id}`);
+    return res.status(403).render('error', {
+      title: 'Access Denied',
+      message: 'You do not have permission to view this patient profile.'
+    });
+  }
+
+  const appointments = db.prepare('SELECT a.*, u.full_name AS doctor_name FROM appointments a JOIN users u ON u.id = a.doctor_id WHERE a.patient_id = ?').all(p.id);
+  const records = db.prepare('SELECT r.*, u.full_name AS doctor_name FROM records r JOIN users u ON u.id = r.doctor_id WHERE r.patient_id = ?').all(p.id);
   res.render('patients/show', { title: `${p.first_name} ${p.last_name}`, patient: p, appointments, records, access: 'clinical' });
 });
 
