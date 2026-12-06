@@ -30,6 +30,7 @@ app.use(session({
     secret: process.env.SESSION_SECRET || 'clinic-secret',
     resave: false,
     saveUninitialized: false,
+    rolling: true, // V2 Manual Fix - Resets the session's expiration countdown to prevent active users being logged off.
     name: 'connect.sid',
     cookie: {
         httpOnly: true,         // AC-01: Blocks client-side JS access to cookie
