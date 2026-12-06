@@ -42,7 +42,9 @@ router.get('/login', (req, res) => {
 });
 
 router.post('/login', async (req, res) => {
-  const { username, password } = req.body;
+  // MANUAL CHANGE: Treat any text that isn't ordinary as empty
+  const username = typeof req.body.username === 'string' ? req.body.username : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
   
   // AI SECURITY: Query user and evaluate if current time is past locked_until
   const u = db.prepare("SELECT *, datetime('now') < locked_until AS is_locked FROM users WHERE username = ?").get(username || '');
@@ -64,7 +66,8 @@ router.post('/login', async (req, res) => {
     return res.status(401).render('login', { title: 'Log in', error: 'Account is locked due to repeated failed logins. Please try again later.', username: username || '', registered: false });
   }
   
-  if (!(await bcrypt.compare(password || '', u.password_hash))) {
+  // MANUAL CHANGE: Removed second bcrypt.compare to fix response time discrepancy
+  if (!passwordMatch) {
     // AI SECURITY: Increment failed attempts and set 15-minute lockout if threshold (5) is reached
     db.prepare(`
       UPDATE users 
